@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drift Report — Scan Results</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230a0a0f'/%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(24,22)'%3E%3Crect width='38' height='50' rx='5' fill='url(%23a)' opacity='.85'/%3E%3Crect x='8' y='10' width='18' height='2.5' rx='1' fill='%23fff' opacity='.6'/%3E%3Crect x='8' y='16' width='24' height='2.5' rx='1' fill='%23fff' opacity='.4'/%3E%3Crect x='22' y='10' width='38' height='50' rx='5' fill='url(%23b)' opacity='.9'/%3E%3Ctext x='32' y='32' font-family='monospace' font-size='9' fill='%23fff' opacity='.6'%3E%26lt;/%26gt;%3C/text%3E%3Ctext x='32' y='44' font-family='monospace' font-size='9' fill='%23fff' opacity='.4'%3E%7B %7D%3C/text%3E%3Cpath d='M19 38L28 30L19 22' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        drift: {
+                            bg: '#0a0a0f',
+                            surface: '#12121a',
+                            border: '#1e1e2e',
+                            accent: '#22d3ee',
+                            accentDim: '#0e7490',
+                            critical: '#ef4444',
+                            warning: '#f59e0b',
+                            info: '#3b82f6',
+                            success: '#10b981',
+                            text: '#e2e8f0',
+                            muted: '#64748b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Outfit', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        .grid-bg {
+            background-image:
+                linear-gradient(rgba(34,211,238,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34,211,238,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        .fade-in-delay-1 { animation: fadeIn 0.5s ease-out 0.1s both; }
+        .fade-in-delay-2 { animation: fadeIn 0.5s ease-out 0.2s both; }
+        .fade-in-delay-3 { animation: fadeIn 0.5s ease-out 0.3s both; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .slide-in { animation: slideIn 0.4s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .code-block {
+            background: #0d1117;
+            border: 1px solid #1e1e2e;
+        }
+
+        .diff-block {
+            line-height: 1.6;
+        }
+
+        .badge-critical { animation: pulseCritical 2s ease-in-out infinite; }
+        @keyframes pulseCritical {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.3); }
+            50% { box-shadow: 0 0 0 6px rgba(239,68,68,0); }
+        }
+
+        .drift-item { transition: all 0.2s ease; }
+        .drift-item:hover {
+            border-color: rgba(34,211,238,0.3);
+            transform: translateX(4px);
+        }
+
+        .copy-btn { transition: all 0.2s ease; }
+        .copy-btn:hover { background: rgba(34,211,238,0.1); }
+        .copy-btn.copied { color: #10b981; }
+
+        .filter-btn.active {
+            background: rgba(34,211,238,0.15);
+            border-color: rgba(34,211,238,0.4);
+            color: #22d3ee;
+        }
+    </style>
+</head>
+<body class="bg-drift-bg text-drift-text min-h-screen grid-bg">
+
+    <!-- Navbar -->
+    <nav class="border-b border-drift-border bg-drift-bg/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="index.html" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+                <div class="w-8 h-8 flex items-center justify-center">
+                    <svg class="w-8 h-8" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="nav-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+                            <linearGradient id="nav-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+                        </defs>
+                        <rect x="4" y="2" width="34" height="44" rx="5" fill="url(#nav-g1)" opacity="0.85"/>
+                        <rect x="8" y="10" width="16" height="2.5" rx="1" fill="#fff" opacity="0.6"/>
+                        <rect x="8" y="16" width="22" height="2.5" rx="1" fill="#fff" opacity="0.4"/>
+                        <rect x="22" y="12" width="34" height="44" rx="5" fill="url(#nav-g2)" opacity="0.9"/>
+                        <text x="30" y="32" font-family="monospace" font-size="9" fill="#fff" opacity="0.6">&lt;/&gt;</text>
+                        <text x="30" y="44" font-family="monospace" font-size="9" fill="#fff" opacity="0.4">{ }</text>
+                        <path d="M18 40 L27 32 L18 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <span class="text-xl font-bold font-display">Drift</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <span id="scan-time" class="text-sm text-drift-muted font-mono hidden sm:block"></span>
+                <a href="index.html"
+                   class="px-4 py-2 text-sm font-medium rounded-lg border border-drift-border text-drift-muted hover:text-white hover:border-drift-accent/40 transition-all">
+                    New Scan
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto px-6 py-10">
+
+        <!-- Header Row -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 fade-in">
+            <div>
+                <p class="text-drift-muted text-sm font-mono mb-1">SCAN RESULTS</p>
+                <h1 class="text-3xl font-bold font-display" id="report-title">Drift Report</h1>
+            </div>
+            <div id="health-badge" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold"></div>
+        </div>
+
+        <!-- ★ DRIFT SCORE — Hero Section -->
+        <div id="drift-score-section" class="mb-8">
+            <!-- Filled by JS -->
+        </div>
+
+        <!-- Summary Cards (drifts by severity) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4" id="summary-cards">
+            <!-- Filled by JS -->
+        </div>
+
+        <!-- Endpoint Stats Cards -->
+        <div class="grid grid-cols-2 gap-4 mb-8" id="endpoint-stats">
+            <!-- Filled by JS -->
+        </div>
+
+        <!-- ★ Generate Corrected README Button -->
+        <div id="readme-btn-container" class="hidden mb-8">
+            <button id="readme-btn" onclick="generateCorrectedReadme()"
+                    class="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-semibold rounded-xl transition-all duration-300 shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/40 hover:scale-[1.01] active:scale-[0.99]">
+                <span class="flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Generate Corrected README
+                </span>
+            </button>
+            <p class="text-xs text-drift-muted mt-2 ml-1">AI will generate a fixed README.md based on all detected drifts</p>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="flex flex-wrap items-center gap-3 mb-6 fade-in-delay-2">
+            <span class="text-sm text-drift-muted mr-1">Filter:</span>
+            <button onclick="filterDrifts('all')" class="filter-btn active px-3 py-1.5 text-sm font-mono rounded-lg border border-drift-border text-drift-muted hover:text-white transition-all">All</button>
+            <button onclick="filterDrifts('critical')" class="filter-btn px-3 py-1.5 text-sm font-mono rounded-lg border border-drift-border text-drift-muted hover:text-white transition-all">🔴 Critical</button>
+            <button onclick="filterDrifts('warning')" class="filter-btn px-3 py-1.5 text-sm font-mono rounded-lg border border-drift-border text-drift-muted hover:text-white transition-all">🟡 Warning</button>
+            <button onclick="filterDrifts('info')" class="filter-btn px-3 py-1.5 text-sm font-mono rounded-lg border border-drift-border text-drift-muted hover:text-white transition-all">🔵 Info</button>
+        </div>
+
+        <!-- Drift Items List -->
+        <div id="drift-list" class="space-y-4 fade-in-delay-3">
+            <!-- Filled by JS -->
+        </div>
+
+        <!-- Empty State (filter returns nothing) -->
+        <div id="empty-state" class="hidden text-center py-16">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <p class="text-xl font-semibold mb-1">No drifts in this category!</p>
+            <p class="text-drift-muted">Try a different filter to see other results.</p>
+        </div>
+
+        <!-- Clean State (0 drifts total) -->
+        <div id="clean-state" class="hidden text-center py-20">
+            <div class="w-20 h-20 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-6">
+                <svg class="w-10 h-10 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <h2 class="text-3xl font-bold mb-2">Your docs are clean! 🎉</h2>
+            <p class="text-drift-muted text-lg mb-8">No documentation drift detected in your codebase.</p>
+            <a href="index.html" class="inline-flex items-center gap-2 px-6 py-3 bg-emerald-500/10 text-emerald-400 font-semibold rounded-xl hover:bg-emerald-500/20 transition-all">
+                Scan Another Project
+            </a>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-drift-border mt-20 py-6 text-center text-sm text-drift-muted">
+        <p>Built with <span class="text-cyan-400">&#9889;</span> for Refactory Hackathon 2026</p>
+    </footer>
+
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => { renderReport(); });
+    </script>
+</body>
+</html>

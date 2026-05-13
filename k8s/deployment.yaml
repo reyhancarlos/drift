@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drift-backend
+  namespace: barongsai-pink
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: drift-backend
+
+  template:
+    metadata:
+      labels:
+        app: drift-backend
+
+    spec:
+      containers:
+        - name: drift-backend
+          image: vanko11/drift-backend:latest
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 8000
+
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: drift-secrets
+                  key: openai-api-key

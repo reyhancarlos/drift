@@ -1,0 +1,23 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: endpoints-reader
+  namespace: barongsai-pink
+rules:
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ingress-endpoints-reader
+  namespace: barongsai-pink
+subjects:
+  - kind: ServiceAccount
+    name: barongsai-pink-sa
+    namespace: barongsai-pink
+roleRef:
+  kind: Role
+  name: endpoints-reader
+  apiGroup: rbac.authorization.k8s.io

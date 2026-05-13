@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drift-frontend
+  namespace: barongsai-pink
+  labels:
+    app: drift-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: drift-frontend
+  template:
+    metadata:
+      labels:
+        app: drift-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: vanko11/drift-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: drift-frontend-service
+  namespace: barongsai-pink
+spec:
+  selector:
+    app: drift-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      protocol: TCP
+  type: ClusterIP

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drift — AI-Powered Documentation-Code Sync Detector</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230a0a0f'/%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='translate(24,22)'%3E%3Crect width='38' height='50' rx='5' fill='url(%23a)' opacity='.85'/%3E%3Crect x='8' y='10' width='18' height='2.5' rx='1' fill='%23fff' opacity='.6'/%3E%3Crect x='8' y='16' width='24' height='2.5' rx='1' fill='%23fff' opacity='.4'/%3E%3Crect x='22' y='10' width='38' height='50' rx='5' fill='url(%23b)' opacity='.9'/%3E%3Ctext x='32' y='32' font-family='monospace' font-size='9' fill='%23fff' opacity='.6'%3E%26lt;/%26gt;%3C/text%3E%3Ctext x='32' y='44' font-family='monospace' font-size='9' fill='%23fff' opacity='.4'%3E%7B %7D%3C/text%3E%3Cpath d='M19 38L28 30L19 22' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        drift: {
+                            bg: '#0a0a0f',
+                            surface: '#12121a',
+                            border: '#1e1e2e',
+                            accent: '#22d3ee',
+                            accentDim: '#0e7490',
+                            critical: '#ef4444',
+                            warning: '#f59e0b',
+                            info: '#3b82f6',
+                            success: '#10b981',
+                            text: '#e2e8f0',
+                            muted: '#64748b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Outfit', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        .upload-zone {
+            background: linear-gradient(#12121a, #12121a) padding-box,
+                        linear-gradient(135deg, #22d3ee, #3b82f6, #8b5cf6, #22d3ee) border-box;
+            border: 2px solid transparent;
+            background-size: 100% 100%, 300% 300%;
+            animation: borderGlow 4s ease infinite;
+        }
+        @keyframes borderGlow {
+            0%, 100% { background-position: 0% 0%, 0% 50%; }
+            50% { background-position: 0% 0%, 100% 50%; }
+        }
+
+        .upload-zone.drag-active {
+            border-color: #22d3ee;
+            background: linear-gradient(rgba(34,211,238,0.05), rgba(34,211,238,0.02)) padding-box,
+                        linear-gradient(135deg, #22d3ee, #3b82f6) border-box;
+            transform: scale(1.01);
+        }
+
+        .grid-bg {
+            background-image:
+                linear-gradient(rgba(34,211,238,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34,211,238,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(34,211,238,0.3);
+            border-radius: 50%;
+            animation: float 8s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0) translateX(0); opacity: 0.3; }
+            25% { transform: translateY(-30px) translateX(10px); opacity: 0.6; }
+            50% { transform: translateY(-15px) translateX(-10px); opacity: 0.3; }
+            75% { transform: translateY(-40px) translateX(5px); opacity: 0.5; }
+        }
+
+        .scanning-bar {
+            background: linear-gradient(90deg, transparent, #22d3ee, transparent);
+            animation: scan 1.5s ease-in-out infinite;
+        }
+        @keyframes scan {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .fade-in { animation: fadeIn 0.6s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .spinner {
+            border: 3px solid rgba(34,211,238,0.2);
+            border-top-color: #22d3ee;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .step-active { color: #22d3ee; }
+        .step-done { color: #10b981; }
+        .step-waiting { color: #64748b; }
+
+        /* Tab toggle */
+        .tab-btn {
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background: rgba(34,211,238,0.1);
+            border-color: rgba(34,211,238,0.4);
+            color: #22d3ee;
+        }
+
+        .github-input:focus {
+            border-color: #22d3ee;
+            box-shadow: 0 0 0 3px rgba(34,211,238,0.1);
+        }
+    </style>
+</head>
+<body class="bg-drift-bg text-drift-text min-h-screen grid-bg">
+
+    <!-- Navbar -->
+    <nav class="border-b border-drift-border bg-drift-bg/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 flex items-center justify-center">
+                    <svg class="w-8 h-8" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="nav-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+                            <linearGradient id="nav-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+                        </defs>
+                        <rect x="4" y="2" width="34" height="44" rx="5" fill="url(#nav-g1)" opacity="0.85"/>
+                        <rect x="8" y="10" width="16" height="2.5" rx="1" fill="#fff" opacity="0.6"/>
+                        <rect x="8" y="16" width="22" height="2.5" rx="1" fill="#fff" opacity="0.4"/>
+                        <rect x="22" y="12" width="34" height="44" rx="5" fill="url(#nav-g2)" opacity="0.9"/>
+                        <text x="30" y="32" font-family="monospace" font-size="9" fill="#fff" opacity="0.6">&lt;/&gt;</text>
+                        <text x="30" y="44" font-family="monospace" font-size="9" fill="#fff" opacity="0.4">{ }</text>
+                        <path d="M18 40 L27 32 L18 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <span class="text-xl font-bold font-display tracking-tight">Drift</span>
+            </div>
+            <span class="text-sm text-drift-muted font-mono hidden sm:block">Documentation-Code Sync Detector</span>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-6 py-16">
+
+        <!-- Hero Section -->
+        <div class="text-center mb-16 fade-in">
+            <!-- Drift Logo -->
+            <div class="flex justify-center mb-8">
+                <svg width="800" viewBox="0 0 680 240" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="hero-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+                        <linearGradient id="hero-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+                    </defs>
+                    <!-- Icon: Split docs -->
+                    <g transform="translate(218, 30)">
+                        <rect x="0" y="0" width="52" height="68" rx="6" fill="url(#hero-g1)" opacity="0.85"/>
+                        <rect x="10" y="14" width="24" height="3" rx="1.5" fill="#fff" opacity="0.7"/>
+                        <rect x="10" y="22" width="32" height="3" rx="1.5" fill="#fff" opacity="0.5"/>
+                        <rect x="10" y="30" width="18" height="3" rx="1.5" fill="#fff" opacity="0.4"/>
+                        <rect x="30" y="14" width="52" height="68" rx="6" fill="url(#hero-g2)" opacity="0.9"/>
+                        <text x="44" y="42" font-family="monospace" font-size="11" fill="#fff" opacity="0.7">&lt;/&gt;</text>
+                        <text x="44" y="56" font-family="monospace" font-size="11" fill="#fff" opacity="0.5">{ }</text>
+                        <path d="M26 52 L38 42 L26 32 L38 22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+                    </g>
+                    <!-- Wordmark -->
+                    <text x="340" y="85" font-family="'Outfit', system-ui, sans-serif" font-size="56" font-weight="800" fill="#faf9f5" letter-spacing="-2">Drift</text>
+                    <!-- Tagline -->
+                    <text x="242" y="125" font-family="'Outfit', system-ui, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" letter-spacing="0.5">Documentation-Code Sync Detector</text>
+                    <!-- Feature badges -->
+                    <g transform="translate(198, 155)">
+                        <rect x="0" y="0" width="86" height="30" rx="15" fill="none" stroke="#22d3ee" stroke-width="0.8" opacity="0.5"/>
+                        <text x="43" y="20" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#22d3ee" opacity="0.8">3-way diff</text>
+                        <rect x="98" y="0" width="86" height="30" rx="15" fill="none" stroke="#8b5cf6" stroke-width="0.8" opacity="0.5"/>
+                        <text x="141" y="20" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#8b5cf6" opacity="0.8">AI auto-fix</text>
+                        <rect x="196" y="0" width="86" height="30" rx="15" fill="none" stroke="#10b981" stroke-width="0.8" opacity="0.5"/>
+                        <text x="239" y="20" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" fill="#10b981" opacity="0.8">health score</text>
+                    </g>
+                </svg>
+            </div>
+
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-sm font-mono mb-6">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                AI-Powered Analysis
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-extrabold font-display mb-4 leading-tight">
+                Your docs are
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-violet-400"> lying.</span>
+            </h1>
+            <p class="text-drift-muted text-lg max-w-xl mx-auto leading-relaxed">
+                Upload your project and Drift will detect every mismatch between your documentation and actual code.
+            </p>
+        </div>
+
+        <!-- Upload Section -->
+        <div id="upload-section">
+
+            <!-- Tab Toggle: ZIP vs GitHub -->
+            <div class="flex items-center justify-center gap-2 mb-6">
+                <button onclick="switchTab('zip')" id="tab-zip"
+                        class="tab-btn active flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl border border-drift-border text-drift-muted">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                    </svg>
+                    Upload ZIP
+                </button>
+                <button onclick="switchTab('github')" id="tab-github"
+                        class="tab-btn flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl border border-drift-border text-drift-muted">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                    </svg>
+                    GitHub URL
+                </button>
+            </div>
+
+            <!-- ZIP Upload Zone -->
+            <div id="zip-section">
+                <div id="upload-zone"
+                     class="upload-zone rounded-2xl p-12 text-center cursor-pointer transition-all duration-300 relative overflow-hidden"
+                     ondragover="handleDragOver(event)"
+                     ondragleave="handleDragLeave(event)"
+                     ondrop="handleDrop(event)"
+                     onclick="document.getElementById('file-input').click()">
+
+                    <div class="particle" style="top:20%; left:15%; animation-delay:0s;"></div>
+                    <div class="particle" style="top:60%; left:80%; animation-delay:2s;"></div>
+                    <div class="particle" style="top:40%; left:50%; animation-delay:4s;"></div>
+
+                    <input type="file" id="file-input" accept=".zip" class="hidden" onchange="handleFileSelect(event)">
+
+                    <div class="relative z-10">
+                        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20 border border-cyan-500/20 flex items-center justify-center mx-auto mb-6">
+                            <svg class="w-10 h-10 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                        </div>
+                        <p class="text-xl font-semibold mb-2">Drop your ZIP file here</p>
+                        <p class="text-drift-muted mb-4">or click to browse</p>
+                        <div class="inline-flex items-center gap-2 text-sm text-drift-muted font-mono bg-drift-bg/50 px-4 py-2 rounded-lg">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            Supports FastAPI · Flask · Express.js
+                        </div>
+                    </div>
+                </div>
+
+                <div id="file-selected" class="hidden mt-4 p-4 rounded-xl bg-drift-surface border border-drift-border">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <p id="file-name" class="font-medium text-sm"></p>
+                                <p id="file-size" class="text-xs text-drift-muted font-mono"></p>
+                            </div>
+                        </div>
+                        <button onclick="clearFile()" class="text-drift-muted hover:text-red-400 transition-colors p-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="scan-btn-container" class="hidden mt-6 text-center">
+                    <button id="scan-btn" onclick="startScan()"
+                            class="px-8 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-semibold rounded-xl transition-all duration-300 shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 hover:scale-[1.02] active:scale-[0.98]">
+                        <span class="flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            Scan for Drift
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- GitHub URL Section -->
+            <div id="github-section" class="hidden">
+                <div class="rounded-2xl bg-drift-surface border border-drift-border p-8">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center">
+                            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-lg font-display">Scan from GitHub</h3>
+                            <p class="text-sm text-drift-muted">Paste a public repo URL — we'll clone and analyze it</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-drift-muted mb-2">Repository URL</label>
+                            <input type="text" id="github-url"
+                                   placeholder="https://github.com/username/repo"
+                                   class="github-input w-full px-4 py-3 bg-drift-bg border border-drift-border rounded-xl text-drift-text font-mono text-sm placeholder:text-drift-muted/50 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-drift-muted mb-2">Branch <span class="text-drift-muted/50">(optional)</span></label>
+                            <input type="text" id="github-branch"
+                                   placeholder="main"
+                                   value="main"
+                                   class="github-input w-full px-4 py-3 bg-drift-bg border border-drift-border rounded-xl text-drift-text font-mono text-sm placeholder:text-drift-muted/50 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div id="github-error" class="hidden mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm"></div>
+
+                    <button id="github-scan-btn" onclick="startGithubScan()"
+                            class="mt-6 w-full px-8 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-semibold rounded-xl transition-all duration-300 shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 hover:scale-[1.01] active:scale-[0.98]">
+                        <span class="flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            Clone &amp; Scan
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scanning State -->
+        <div id="scanning-state" class="hidden mt-8">
+            <div class="bg-drift-surface border border-drift-border rounded-2xl p-8 text-center">
+                <div class="spinner mx-auto mb-6"></div>
+                <p class="text-xl font-semibold mb-2">Scanning your codebase...</p>
+                <p id="scan-step" class="text-drift-muted font-mono text-sm mb-8">Extracting routes from source code</p>
+
+                <div class="max-w-md mx-auto space-y-3 text-left">
+                    <div id="step-1" class="flex items-center gap-3 step-active">
+                        <div class="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center">
+                            <div class="w-2 h-2 rounded-full bg-current"></div>
+                        </div>
+                        <span class="font-mono text-sm">Detecting framework & extracting routes...</span>
+                    </div>
+                    <div id="step-2" class="flex items-center gap-3 step-waiting">
+                        <div class="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center"></div>
+                        <span class="font-mono text-sm">Parsing documentation...</span>
+                    </div>
+                    <div id="step-3" class="flex items-center gap-3 step-waiting">
+                        <div class="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center"></div>
+                        <span class="font-mono text-sm">Reading OpenAPI spec...</span>
+                    </div>
+                    <div id="step-4" class="flex items-center gap-3 step-waiting">
+                        <div class="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center"></div>
+                        <span class="font-mono text-sm">Comparing code vs docs vs spec...</span>
+                    </div>
+                    <div id="step-5" class="flex items-center gap-3 step-waiting">
+                        <div class="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center"></div>
+                        <span class="font-mono text-sm">Generating AI suggestions...</span>
+                    </div>
+                </div>
+
+                <div class="mt-8 h-1 bg-drift-border rounded-full overflow-hidden">
+                    <div class="scanning-bar h-full w-1/3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="mt-20 grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div class="p-6 rounded-xl bg-drift-surface border border-drift-border">
+                <div class="w-10 h-10 rounded-lg bg-red-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                    </svg>
+                </div>
+                <h3 class="font-semibold mb-1">3-Way Comparison</h3>
+                <p class="text-sm text-drift-muted">Compare Code AST, OpenAPI spec, and README docs simultaneously.</p>
+            </div>
+            <div class="p-6 rounded-xl bg-drift-surface border border-drift-border">
+                <div class="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                </div>
+                <h3 class="font-semibold mb-1">Drift Score</h3>
+                <p class="text-sm text-drift-muted">Get a 0-100 health score for your documentation quality.</p>
+            </div>
+            <div class="p-6 rounded-xl bg-drift-surface border border-drift-border">
+                <div class="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <h3 class="font-semibold mb-1">Auto-Fix README</h3>
+                <p class="text-sm text-drift-muted">AI generates a corrected README.md based on your actual code.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-drift-border mt-20 py-6 text-center text-sm text-drift-muted">
+        <p>Built with <span class="text-cyan-400">&#9889;</span> for Refactory Hackathon 2026</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
