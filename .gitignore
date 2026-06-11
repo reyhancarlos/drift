@@ -7,3 +7,6 @@ node_modules/
 *.zip
 kubeconfig.yaml
 .DS_Store
+backend-old/
+ngrok
+ngrok-v3-stable-linux-amd64.tgz
